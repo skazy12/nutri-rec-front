@@ -11,8 +11,25 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
+  final _formKey = GlobalKey<FormState>();
+
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  final _pass2 = TextEditingController();
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _pass.dispose();
+    _pass2.dispose();
+    super.dispose();
+  }
+
+  // ✅ regex simple y suficientemente buena para front
+  bool _isValidEmail(String email) {
+    final re = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+    return re.hasMatch(email);
+  }
 
   void _showNiceSnack(BuildContext context, String msg) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -96,108 +113,147 @@ class _RegisterPageState extends State<RegisterPage> {
                         ),
                       ],
                     ),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          onChanged: (_) => context.read<AuthProvider>().clearError(),
-                          decoration: InputDecoration(
-                            labelText: 'Email',
-                            prefixIcon: const Icon(Icons.mail_outline),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _pass,
-                          obscureText: true,
-                          onChanged: (_) => context.read<AuthProvider>().clearError(),
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            helperText: 'Mínimo 6 caracteres',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        SizedBox(
-                          width: double.infinity,
-                          height: 48,
-                          child: ElevatedButton(
-                            onPressed: auth.loading
-                                ? null
-                                : () async {
-                                    context.read<AuthProvider>().clearError();
-
-                                    final email = _email.text.trim();
-                                    final pass = _pass.text;
-
-                                    // Validación básica frontend
-                                    if (!email.contains('@')) {
-                                      _showNiceSnack(context, 'Ingresa un correo válido.');
-                                      return;
-                                    }
-                                    if (pass.length < 6) {
-                                      _showNiceSnack(context, 'La contraseña debe tener al menos 6 caracteres.');
-                                      return;
-                                    }
-
-                                    await auth.register(email, pass);
-
-                                    if (!context.mounted) return;
-
-                                    if (auth.error != null) {
-                                      _showNiceSnack(context, auth.error!);
-                                      return;
-                                    }
-
-                                    Navigator.pushReplacementNamed(context, '/profile-wizard');
-                                  },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF1E88E5),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          // ✅ Email con validación real
+                          TextFormField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            onChanged: (_) => context.read<AuthProvider>().clearError(),
+                            decoration: InputDecoration(
+                              labelText: 'Email',
+                              prefixIcon: const Icon(Icons.mail_outline),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            child: auth.loading
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text(
-                                    'Crear cuenta',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                            validator: (v) {
+                              final email = (v ?? '').trim();
+                              if (email.isEmpty) return 'El correo es obligatorio';
+                              if (!_isValidEmail(email)) return 'Ingresa un correo válido (ej: usuario@dominio.com)';
+                              return null;
+                            },
                           ),
-                        ),
 
-                        const SizedBox(height: 10),
+                          const SizedBox(height: 14),
 
-                        TextButton(
-                          onPressed: auth.loading
-                              ? null
-                              : () {
-                                  context.read<AuthProvider>().clearError();
-                                  Navigator.pop(context);
-                                },
-                          child: const Text('¿Ya tienes cuenta? Inicia sesión'),
-                        ),
-                      ],
+                          // ✅ Password con validación mínima
+                          TextFormField(
+                            controller: _pass,
+                            obscureText: true,
+                            onChanged: (_) => context.read<AuthProvider>().clearError(),
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              helperText: 'Mínimo 6 caracteres',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            validator: (v) {
+                              final pass = v ?? '';
+                              if (pass.isEmpty) return 'La contraseña es obligatoria';
+                              if (pass.length < 6) return 'La contraseña debe tener al menos 6 caracteres';
+                              return null;
+                            },
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          // ✅ Nuevo: repetir contraseña + validar igualdad
+                          TextFormField(
+                            controller: _pass2,
+                            obscureText: true,
+                            onChanged: (_) => context.read<AuthProvider>().clearError(),
+                            decoration: InputDecoration(
+                              labelText: 'Repetir contraseña',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            validator: (v) {
+                              final pass2 = v ?? '';
+                              if (pass2.isEmpty) return 'Repite la contraseña';
+                              if (pass2 != _pass.text) return 'Las contraseñas no coinciden';
+                              return null;
+                            },
+                          ),
+
+                          const SizedBox(height: 18),
+
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: auth.loading
+                                  ? null
+                                  : () async {
+                                      context.read<AuthProvider>().clearError();
+
+                                      // ✅ valida todo el formulario
+                                      final ok = _formKey.currentState?.validate() ?? false;
+                                      if (!ok) return;
+
+                                      final email = _email.text.trim();
+                                      final pass = _pass.text;
+
+                                      await auth.register(email, pass);
+
+                                      if (!context.mounted) return;
+
+                                      if (auth.error != null) {
+                                        // opcional: si falla registro, limpia passwords
+                                        _pass.clear();
+                                        _pass2.clear();
+
+                                        _showNiceSnack(context, auth.error!);
+                                        return;
+                                      }
+
+                                      Navigator.pushReplacementNamed(context, '/profile-wizard');
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF1E88E5),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: auth.loading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Crear cuenta',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          TextButton(
+                            onPressed: auth.loading
+                                ? null
+                                : () {
+                                    context.read<AuthProvider>().clearError();
+                                    Navigator.pop(context);
+                                  },
+                            child: const Text('¿Ya tienes cuenta? Inicia sesión'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
 

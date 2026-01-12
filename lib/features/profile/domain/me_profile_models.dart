@@ -60,6 +60,8 @@ class MeProfileView {
   // sesión
   final int diasPlan;
   final int topNRecetas;
+  final bool almuerzoCenaMisma;
+
 
   MeProfileView({
     required this.nombre,
@@ -84,6 +86,8 @@ class MeProfileView {
     required this.grasasPorComidaG,
     required this.diasPlan,
     required this.topNRecetas,
+    required this.almuerzoCenaMisma
+
   });
     // 🔹 Helper para reemplazar recetas excluidas luego del lookup
   MeProfileView copyWithExclusions(List<RecipeMiniView> newExclusions) {
@@ -110,6 +114,7 @@ class MeProfileView {
       grasasPorComidaG: grasasPorComidaG,
       diasPlan: diasPlan,
       topNRecetas: topNRecetas,
+      almuerzoCenaMisma: almuerzoCenaMisma
     );
   }
   // 🔹 Indica si necesitamos resolver excluirIds vía lookup
@@ -165,6 +170,8 @@ class MeProfileView {
 
       diasPlan: i(json['dias_plan']),
       topNRecetas: i(json['top_n_recetas']),
+      almuerzoCenaMisma: json['almuerzoCenaMisma'] == true,
+
     );
   }
 

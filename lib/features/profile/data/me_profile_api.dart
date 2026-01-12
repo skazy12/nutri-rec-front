@@ -16,6 +16,8 @@ class MeProfileApi {
     required String objetivoNutricional,
     required List<String> restricciones,
     required List<int> excluirIds,
+    required bool almuerzoCenaMisma,
+
   }) async {
     final r = await dio.put(
       '/api/me/profile',
@@ -31,6 +33,7 @@ class MeProfileApi {
         "objetivoNutricional": objetivoNutricional,
         "restricciones": restricciones,
         "excluirIds": excluirIds,
+        "almuerzoCenaMisma": almuerzoCenaMisma,
       },
     );
 

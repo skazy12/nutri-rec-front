@@ -27,10 +27,14 @@ class ProfileWizardProvider extends ChangeNotifier {
   // restricciones (multi)
   final List<String> restricciones = [];
   String excluirIdsText = ''; // "1,2,3"
+  List<int> excluirIds = [];
 
   // params recomendación
   int diasPlan = 30;
-  int topN = 50;
+  bool almuerzoCenaMisma = false;
+
+  // ✅ topN constante (NO visible para el usuario)
+  static const int topNConst = 150;
 
   bool loading = false;
   String? error;
@@ -61,19 +65,31 @@ class ProfileWizardProvider extends ChangeNotifier {
 
   void toggleRestriccion(String value) {
     if (value == 'Ninguna') {
-      restricciones
-        ..clear()
-        ..add('Ninguna');
-    } else {
-      restricciones.remove('Ninguna');
-      if (restricciones.contains(value)) {
-        restricciones.remove(value);
+      // ✅ Toggle real: si ya está marcada, se desmarca
+      if (restricciones.contains('Ninguna')) {
+        restricciones.remove('Ninguna');
       } else {
-        restricciones.add(value);
+        // ✅ si se marca Ninguna, se limpian las demás
+        restricciones
+          ..clear()
+          ..add('Ninguna');
       }
+      notifyListeners();
+      return;
     }
+
+    // ✅ si marca cualquier otra, Ninguna se quita
+    restricciones.remove('Ninguna');
+
+    if (restricciones.contains(value)) {
+      restricciones.remove(value);
+    } else {
+      restricciones.add(value);
+    }
+
     notifyListeners();
   }
+
 
   Future<bool> submitAll() async {
     error = null;
@@ -124,14 +140,16 @@ class ProfileWizardProvider extends ChangeNotifier {
         tipoDieta: tipoDieta,
         objetivoNutricional: objetivoNutricional,
         restricciones: restricciones.isEmpty ? ['Ninguna'] : restricciones,
-        excluirIds: _parseExcluirIds(excluirIdsText),
+        excluirIds: excluirIds,
+        almuerzoCenaMisma: almuerzoCenaMisma,
+
       );
 
       // Requerimientos (aproximados)
       result = ProfileResult.fromJson(profileJson);
 
       // 1) Genera recomendación (no mostramos esto, solo para persistir sesión/plan en backend)
-      await api.recommendationApi.generateForMe(dias: diasPlan, topN: topN);
+      await api.recommendationApi.generateForMe(dias: diasPlan, topN: topNConst);
 
       // 2) Trae plan latest (esto sí se mostrará en home)
       final latest = await api.plansApi.latest();

@@ -26,6 +26,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   late int _comidasDiarias;
   late String _tipoDieta;
   late String _objetivo;
+  late bool _almuerzoCenaMisma;
+
 
   late int _dias;
   late int _topN;
@@ -68,6 +70,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
     // ids iniciales
     _excluirIds.addAll(p.excluirIds);
+    _almuerzoCenaMisma = p.almuerzoCenaMisma;
+
 
     // si el backend ya devolvió objetos en excluirRecetas, llenamos el map
     for (final r in p.excluirRecetas) {
@@ -134,6 +138,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
     if (!_setEquals(_restricciones, o.restricciones.toSet())) return true;
     if (!_setEquals(_excluirIds, o.excluirIds.toSet())) return true;
+    if (_almuerzoCenaMisma != o.almuerzoCenaMisma) return true;
+
 
     return false;
   }
@@ -236,6 +242,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         objetivoNutricional: objetivo,
         restricciones: restricciones,
         excluirIds: excluirIds,
+        almuerzoCenaMisma: onlyNameChanged ? o.almuerzoCenaMisma : _almuerzoCenaMisma,
       );
 
       if (shouldRegenRecommendation) {
@@ -503,6 +510,14 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                         },
                       );
                     }).toList(),
+            ),
+            Card(
+              child: SwitchListTile(
+                title: const Text('Almuerzo y Cena iguales'),
+                subtitle: const Text('La cena repetirá la receta de almuerzo.'),
+                value: _almuerzoCenaMisma,
+                onChanged: (v) => setState(() => _almuerzoCenaMisma = v),
+              ),
             ),
 
             const SizedBox(height: 20),

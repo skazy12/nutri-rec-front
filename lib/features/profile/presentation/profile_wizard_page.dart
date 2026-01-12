@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../home/home_page.dart';
+import 'widgets/excluded_recipes_picker.dart';
+
 import 'profile_wizard_provider.dart';
 
 class ProfileWizardPage extends StatefulWidget {
@@ -16,18 +18,20 @@ class ProfileWizardPage extends StatefulWidget {
 
 class _ProfileWizardPageState extends State<ProfileWizardPage> {
   final _page = PageController();
+
+  // ✅ NUEVO: exclusiones seleccionadas (UI por nombre, guardado por id)
+  List<ExcludedRecipe> _excludedRecipes = [];
+
   int _step = 0;
 
   final _pesoCtrl = TextEditingController();
   final _tallaCtrl = TextEditingController();
-  final _excluirCtrl = TextEditingController();
 
   @override
   void dispose() {
     _page.dispose();
     _pesoCtrl.dispose();
     _tallaCtrl.dispose();
-    _excluirCtrl.dispose();
     super.dispose();
   }
 
@@ -71,9 +75,6 @@ class _ProfileWizardPageState extends State<ProfileWizardPage> {
       create: (_) => ProfileWizardProvider(api: api, storage: storage),
       child: Consumer<ProfileWizardProvider>(
         builder: (context, p, _) {
-          // Sync text controllers
-          _excluirCtrl.value = _excluirCtrl.value.copyWith(text: p.excluirIdsText);
-
           return Scaffold(
             appBar: AppBar(
               title: const Text('Completar perfil'),
@@ -93,7 +94,12 @@ class _ProfileWizardPageState extends State<ProfileWizardPage> {
                     physics: const NeverScrollableScrollPhysics(),
                     children: [
                       _Step1Personales(p, _pesoCtrl, _tallaCtrl, _pickDate),
-                      _Step2Preferencias(p, _excluirCtrl),
+                      // ✅ ya no mandamos excluirCtrl, mandamos la lista + callback
+                      _Step2Preferencias(
+                        p,
+                        excluded: _excludedRecipes,
+                        onExcludedChanged: (list) => setState(() => _excludedRecipes = list),
+                      ),
                       _Step3Objetivo(p),
                     ],
                   ),
@@ -111,7 +117,9 @@ class _ProfileWizardPageState extends State<ProfileWizardPage> {
                               // guardar inputs numéricos del step 1
                               p.pesoKg = double.tryParse(_pesoCtrl.text.trim());
                               p.tallaCm = double.tryParse(_tallaCtrl.text.trim());
-                              p.excluirIdsText = _excluirCtrl.text.trim();
+
+                              // ✅ NUEVO: guardar exclusiones como IDs (no string manual)
+                              p.excluirIds = _excludedRecipes.map((e) => e.id).toList();
 
                               if (_step < 2) {
                                 _next();
@@ -122,7 +130,6 @@ class _ProfileWizardPageState extends State<ProfileWizardPage> {
                               if (!context.mounted) return;
 
                               if (ok) {
-                                // Si quieres, aquí podrías mostrar un snackbar “Perfil actualizado”
                                 Navigator.pushReplacementNamed(context, HomePage.route);
                               }
                             },
@@ -220,8 +227,16 @@ class _Step1Personales extends StatelessWidget {
 
 class _Step2Preferencias extends StatelessWidget {
   final ProfileWizardProvider p;
-  final TextEditingController excluirCtrl;
-  const _Step2Preferencias(this.p, this.excluirCtrl);
+
+  // ✅ NUEVO: exclusiones con UI por nombre
+  final List<ExcludedRecipe> excluded;
+  final ValueChanged<List<ExcludedRecipe>> onExcludedChanged;
+
+  const _Step2Preferencias(
+    this.p, {
+    required this.excluded,
+    required this.onExcludedChanged,
+  });
 
   static const dietas = [
     'Vegana',
@@ -248,8 +263,24 @@ class _Step2Preferencias extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Preferencias alimentarias', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const Text(
+          'Preferencias alimentarias',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 12),
+        Card(
+          child: SwitchListTile(
+            title: const Text('Usar la misma receta para Almuerzo y Cena'),
+            subtitle: const Text(
+              'Si está activo, la cena repetirá el almuerzo de cada día.',
+            ),
+            value: p.almuerzoCenaMisma,
+            onChanged: (v) {
+              p.almuerzoCenaMisma = v;
+              p.notifyListeners();
+            },
+          ),
+        ),
 
         DropdownButtonFormField<String>(
           value: p.tipoDieta,
@@ -259,25 +290,29 @@ class _Step2Preferencias extends StatelessWidget {
         ),
 
         const SizedBox(height: 12),
-        TextField(
-          controller: excluirCtrl,
-          keyboardType: TextInputType.text,
-          decoration: const InputDecoration(
-            labelText: 'Excluir IDs de recetas (por ahora manual)',
-            hintText: 'Ej: 1, 2, 10',
-          ),
-          onChanged: (v) => p.excluirIdsText = v,
+
+        // ✅ Reemplazo total del TextField “Excluir IDs”
+        ExcludedRecipesPicker(
+          selected: excluded,
+          onChanged: onExcludedChanged,
         ),
 
         const SizedBox(height: 18),
-        const Text('Restricciones (puedes elegir más de 1; excepto "Ninguna")',
-            style: TextStyle(fontWeight: FontWeight.w600)),
+        const Text(
+          'Restricciones (puedes elegir más de 1; excepto "Ninguna")',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
 
         const SizedBox(height: 8),
+
+        // ✅ Fix: “Ninguna” debe poder deseleccionarse, y bloquear/desbloquear las demás
         ...restricciones.map((r) {
           final checked = p.restricciones.contains(r);
+
+          // si está "Ninguna", deshabilitamos otras
           final disabled = noneSelected && r != 'Ninguna';
 
+          // PERO "Ninguna" siempre debe ser clickable para poder desmarcarla
           return CheckboxListTile(
             value: checked,
             onChanged: disabled ? null : (_) => p.toggleRestriccion(r),
@@ -300,7 +335,10 @@ class _Step3Objetivo extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Objetivo nutricional', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const Text(
+          'Objetivo nutricional',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 12),
 
         DropdownButtonFormField<String>(
@@ -311,6 +349,7 @@ class _Step3Objetivo extends StatelessWidget {
         ),
 
         const SizedBox(height: 12),
+
         DropdownButtonFormField<int>(
           value: p.comidasDiarias,
           decoration: const InputDecoration(labelText: 'Comidas diarias'),
@@ -318,11 +357,36 @@ class _Step3Objetivo extends StatelessWidget {
           onChanged: (v) => p.comidasDiarias = v ?? 4,
         ),
 
-        const SizedBox(height: 18),
-        const Text('Tus requerimientos diarios (aproximado)',
-            style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
 
+        // ✅ NUEVO: el usuario escribe días (mínimo 7)
+        TextFormField(
+          initialValue: p.diasPlan.toString(),
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: '¿Cuántos días quieres que dure tu plan?',
+            helperText: 'Mínimo 7 días',
+            errorText: (p.diasPlan < 7) ? 'Debe ser mínimo 7 días' : null,
+          ),
+          onChanged: (v) {
+            final parsed = int.tryParse(v.trim());
+
+            // si está vacío o inválido, no actualizamos y dejamos que el usuario siga tipeando
+            if (parsed == null) return;
+
+            // ✅ enforce mínimo
+            p.diasPlan = parsed < 7 ? 7 : parsed;
+            p.notifyListeners();
+          },
+        ),
+
+        const SizedBox(height: 18),
+        const Text(
+          'Tus requerimientos diarios (aproximado)',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 8),
+
         if (p.result == null)
           const Text('Se calcularán al presionar "Continuar".')
         else
