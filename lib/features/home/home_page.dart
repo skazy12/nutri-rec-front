@@ -238,7 +238,7 @@ class _PlanListView extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'Plan generado ✅ (sessionId: $sessionId)',
+                'Plan generado Actual, Se recomienda seguirlo para mejores resultados.',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             );

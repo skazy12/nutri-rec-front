@@ -168,7 +168,7 @@ class _ExcludedRecipesPickerState extends State<ExcludedRecipesPicker> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Excluir alimentos o recetas',
+          'Excluir recetas de las recomendaciones',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
@@ -177,7 +177,7 @@ class _ExcludedRecipesPickerState extends State<ExcludedRecipesPicker> {
           controller: _ctrl,
           onChanged: _onSearch,
           decoration: InputDecoration(
-            hintText: 'Buscar por nombre (ej: plátano)',
+            hintText: 'Buscar por nombre (ej: Huevos Rellenos)',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _loading
                 ? const Padding(
