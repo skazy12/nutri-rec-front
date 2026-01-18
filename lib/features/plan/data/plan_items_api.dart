@@ -15,12 +15,14 @@ class PlanItemsApi {
     required String planItemId,
     required int newRecipeId,
     required String motivo,
+    required String fecha
   }) async {
     await dio.post(
       '/api/plan-items/$planItemId/swap',
       data: {
         'newRecipeId': newRecipeId,
         'motivo': motivo,
+        'fecha': fecha,
       },
     );
   }

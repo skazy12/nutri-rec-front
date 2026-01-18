@@ -19,8 +19,11 @@ class PlanItemView {
   final String recipeNombre;
   final String? imagenUrl;
   final int dia;
-  final String tipoComida; // Desayuno|Almuerzo|Cena|Snack
+  final String tipoComida;
   final int orden;
+
+  final bool consumido;
+  final DateTime? fechaPlanificada;
 
   PlanItemView({
     required this.planItemId,
@@ -30,18 +33,40 @@ class PlanItemView {
     required this.dia,
     required this.tipoComida,
     required this.orden,
+    required this.consumido,
+    required this.fechaPlanificada,
   });
 
   factory PlanItemView.fromJson(Map<String, dynamic> json) {
     int i(dynamic v) => (v is num) ? v.toInt() : int.tryParse(v.toString()) ?? 0;
+
+    DateTime? parseDate(dynamic v) {
+      if (v == null) return null;
+      final s = v.toString().trim();
+      if (s.isEmpty) return null;
+      return DateTime.tryParse(s);
+    }
+
+    bool b(dynamic v) {
+      if (v is bool) return v;
+      final s = (v ?? '').toString().toLowerCase();
+      return s == 'true' || s == '1' || s == 'si' || s == 'sí';
+    }
+
     return PlanItemView(
       planItemId: (json['planItemId'] ?? '').toString(),
       recipeId: i(json['recipeId']),
       recipeNombre: (json['recipeNombre'] ?? '').toString(),
-      imagenUrl: json['imagenUrl']?.toString(),
+
+      // Soporta ambos nombres por compatibilidad:
+      imagenUrl: (json['recipeImagenUrl'] ?? json['imagenUrl'])?.toString(),
+
       dia: i(json['dia']),
       tipoComida: (json['tipoComida'] ?? '').toString(),
       orden: i(json['orden']),
+
+      consumido: b(json['consumido']),
+      fechaPlanificada: parseDate(json['fechaPlanificada']),
     );
   }
 }

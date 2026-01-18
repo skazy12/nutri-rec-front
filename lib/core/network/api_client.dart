@@ -9,6 +9,7 @@ import '../../features/recipe/data/recipe_lookup_api.dart';
 import '../../features/recipe/data/recipe_search_api.dart';
 import '../../features/recipe/data/recipes_api.dart';
 import '../../features/plan/data/plan_items_api.dart';
+import '../../features/consumption/data/consumption_api.dart';
 
 import 'auth_interceptor.dart';
 
@@ -24,6 +25,8 @@ class ApiClient {
   late final RecipeSearchApi recipeSearchApi;
   late final RecipesApi recipesApi;
   late final PlanItemsApi planItemsApi;
+  late final ConsumptionApi consumptionApi;
+
 
   ApiClient(TokenStorage storage) {
     dio = Dio(BaseOptions(
@@ -49,6 +52,7 @@ class ApiClient {
     recipeSearchApi = RecipeSearchApi(dio);
     recipesApi = RecipesApi(dio);
     planItemsApi = PlanItemsApi(dio);
+    consumptionApi = ConsumptionApi(dio);
     
 
   }

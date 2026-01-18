@@ -283,8 +283,16 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     ];
 
     // Ajusta estas listas a tus enums reales
-    final dietas = const ['Equilibrada', 'Vegetariana', 'Vegana', 'BajaCarbo'];
-    final objetivos = const ['Bajar_Grasa', 'Mantener', 'Ganar_Músculo'];
+    final dietas = const [
+      'Equilibrada',
+      'Vegetariana',
+      'Vegana',
+      'Baja en carbohidratos',
+      'Alta en proteínas',
+      'Sin gluten',
+    ];
+
+    final objetivos = const ['Ganar_Músculo', 'Mantener', 'Disminuir_Peso'];
 
     return Scaffold(
       appBar: AppBar(

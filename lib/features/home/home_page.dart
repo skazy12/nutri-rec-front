@@ -6,6 +6,7 @@ import '../../core/network/api_client.dart';
 import '../plan/domain/plan_models.dart';
 import '../profile/presentation/profile_sheet.dart';
 import '../recipe/presentation/recipe_detail_page.dart';
+import '../../core/network/api_error.dart';
 
 
 
@@ -264,11 +265,11 @@ class _PlanListView extends StatelessWidget {
                   const SizedBox(height: 8),
                   ...dayItems.map(
                     (it) => _MealTile(
+                      key: ValueKey(it.planItemId),
                       item: it,
-                      defaultAsset: defaultImageByTipo(it.tipoComida),
-                      icon: iconByTipo(it.tipoComida),
-                      onPlanChanged: onPlanChanged, // ✅ NUEVO
+                      onPlanChanged: onPlanChanged,
                     ),
+
                   ),
                 ],
               ),
@@ -280,40 +281,154 @@ class _PlanListView extends StatelessWidget {
   }
 }
 
-class _MealTile extends StatelessWidget {
+
+class _MealTile extends StatefulWidget {
   final PlanItemView item;
-  final String defaultAsset;
-  final IconData icon;
   final Future<void> Function() onPlanChanged;
 
   const _MealTile({
+    super.key,
     required this.item,
-    required this.defaultAsset,
-    required this.icon,
     required this.onPlanChanged,
   });
 
   @override
+  State<_MealTile> createState() => _MealTileState();
+}
+
+class _MealTileState extends State<_MealTile> {
+  bool _busy = false;
+  late bool _checked;
+
+  @override
+  void initState() {
+    super.initState();
+    _checked = widget.item.consumido;
+  }
+
+  @override
+  void didUpdateWidget(covariant _MealTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Sincroniza el estado local si el backend devolvió un valor distinto al recargar.
+    if (oldWidget.item.consumido != widget.item.consumido) {
+      _checked = widget.item.consumido;
+    }
+  }
+
+  Future<bool> _confirmUndo() async {
+    // Dialogo de confirmación al desmarcar consumo.
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Desmarcar consumo'),
+        content: const Text('¿Seguro que quieres desmarcar este alimento como consumido?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sí, desmarcar')),
+        ],
+      ),
+    );
+    return res == true;
+  }
+
+  Future<void> _toggleConsumed(bool value) async {
+    if (_busy) return;
+
+    final fecha = widget.item.fechaPlanificada;
+    if (fecha == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo determinar la fecha del plan item.')),
+      );
+      return;
+    }
+
+    if (!value) {
+      final ok = await _confirmUndo();
+      if (!ok) return;
+    }
+
+    final api = Provider.of<ApiClient>(context, listen: false);
+
+    // UI optimista: cambia de inmediato
+    final prev = _checked;
+    setState(() {
+      _checked = value;
+      _busy = true;
+    });
+
+    try {
+      if (value) {
+        // Marca consumido
+        await api.consumptionApi.markConsumed(
+          planItemId: widget.item.planItemId,
+          fecha: fecha,
+        );
+      } else {
+        // Desmarca (borra registro)
+        await api.consumptionApi.undoConsumed(
+          planItemId: widget.item.planItemId,
+          fecha: fecha,
+        );
+      }
+
+      // Opcional pero recomendado: recarga para asegurar consistencia total del checklist.
+      await widget.onPlanChanged();
+    } catch (e) {
+      // Revierte si falla y muestra error friendly
+      final err = ApiError.from(e);
+      if (mounted) {
+        setState(() => _checked = prev);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+
+    final icon = switch (item.tipoComida.toLowerCase()) {
+      'desayuno' => Icons.wb_sunny_outlined,
+      'almuerzo' => Icons.restaurant_outlined,
+      'cena' => Icons.nights_stay_outlined,
+      _ => Icons.fastfood_outlined,
+    };
+
+    final defaultAsset = switch (item.tipoComida) {
+      'Desayuno' => 'assets/images/default_breakfast.png',
+      'Almuerzo' => 'assets/images/default_lunch.png',
+      'Cena' => 'assets/images/default_dinner.png',
+      _ => 'assets/images/default_snack.png',
+    };
+
     final imageUrl = item.imagenUrl;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      // Mantén tu navegación a detalle si ya la tenías aquí.
       onTap: () async {
         final res = await Navigator.pushNamed(
           context,
           RecipeDetailPage.route,
           arguments: RecipeDetailPageArgs(
-            planItemId: item.planItemId, // ✅ alternatives
-            recipeId: item.recipeId, // ✅ recipe detail
+            planItemId: item.planItemId,
+            recipeId: item.recipeId,
             recipeNombre: item.recipeNombre,
             imagenUrl: item.imagenUrl,
+            consumido: item.consumido,
+            fechaPlanificada: item.fechaPlanificada!
+                .toIso8601String()
+                .split('T')
+                .first,
           ),
         );
 
-        // ✅ Si en detalle se hizo swap, ahí haremos Navigator.pop(context, true)
+        // Si el detalle devolvió true, recarga latest plan
         if (res == true) {
-          await onPlanChanged(); // ✅ recarga /api/plans/latest
+          await widget.onPlanChanged();
         }
       },
 
@@ -330,8 +445,7 @@ class _MealTile extends StatelessWidget {
                     ? Image.network(
                         imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            Image.asset(defaultAsset, fit: BoxFit.cover),
+                        errorBuilder: (_, __, ___) => Image.asset(defaultAsset, fit: BoxFit.cover),
                       )
                     : Image.asset(defaultAsset, fit: BoxFit.cover),
               ),
@@ -362,7 +476,36 @@ class _MealTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
+
+            // ID receta como ya lo tenías
             Text('#${item.recipeId}', style: const TextStyle(fontSize: 12)),
+
+            const SizedBox(width: 10),
+
+            // Checkbox checklist
+            SizedBox(
+              width: 42,
+              child: IgnorePointer(
+                ignoring: _busy,
+                child: Checkbox(
+                  value: _checked,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    _toggleConsumed(v);
+                  },
+                ),
+              ),
+            ),
+
+            if (_busy)
+              const Padding(
+                padding: EdgeInsets.only(left: 6),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
           ],
         ),
       ),
